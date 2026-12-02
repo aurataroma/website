@@ -1,0 +1,105 @@
+{
+ "src": "shell-0.45.bin",
+ "scale": 0.0028161169637838756,
+ "parts": {
+  "shell": {
+   "pos": 0,
+   "verts": 37068,
+   "idx": 222408,
+   "tris": 74188,
+   "idxBytes": 2
+  },
+  "oc": {
+   "pos": 667536,
+   "verts": 726,
+   "idx": 671892,
+   "tris": 1448,
+   "idxBytes": 2
+  },
+  "th": {
+   "pos": 680580,
+   "verts": 1660,
+   "idx": 690540,
+   "tris": 3316,
+   "idxBytes": 2
+  },
+  "amy": {
+   "pos": 710436,
+   "verts": 538,
+   "idx": 713664,
+   "tris": 1068,
+   "idxBytes": 2
+  },
+  "hip": {
+   "pos": 720072,
+   "verts": 1980,
+   "idx": 731952,
+   "tris": 3952,
+   "idxBytes": 2
+  },
+  "ofc": {
+   "pos": 755664,
+   "verts": 4105,
+   "idx": 780296,
+   "tris": 8206,
+   "idxBytes": 2
+  }
+ },
+ "regions": [
+  {
+   "id": "oc",
+   "name": "Olfactory cortex",
+   "parcels": 2,
+   "centroid": [
+    1.2,
+    14.0,
+    -12.6
+   ]
+  },
+  {
+   "id": "th",
+   "name": "Thalamus",
+   "parcels": 30,
+   "centroid": [
+    -0.6,
+    -17.9,
+    5.5
+   ]
+  },
+  {
+   "id": "amy",
+   "name": "Amygdala",
+   "parcels": 2,
+   "centroid": [
+    3.8,
+    -1.2,
+    -18.7
+   ]
+  },
+  {
+   "id": "hip",
+   "name": "Hippocampus",
+   "parcels": 2,
+   "centroid": [
+    2.0,
+    -22.4,
+    -10.7
+   ]
+  },
+  {
+   "id": "ofc",
+   "name": "Orbitofrontal cortex",
+   "parcels": 10,
+   "centroid": [
+    2.3,
+    40.3,
+    -16.1
+   ]
+  }
+ ],
+ "extent": [
+  144.4,
+  180.2,
+  153.5
+ ]
+}

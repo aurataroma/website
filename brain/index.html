@@ -1,0 +1,763 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aurat — interactive brain</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --violet:#4b1cff; --lav:#b9a6ff; --ink:#0e0618;
+    --text:#ffffff; --muted:rgba(225,215,255,.72);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:#14081c;color:var(--text);font-family:Figtree,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  .hero{
+    position:relative;min-height:100vh;overflow:hidden;
+    background:
+      radial-gradient(60% 55% at 50% 58%, rgba(120,80,255,.28) 0%, rgba(120,80,255,0) 70%),
+      linear-gradient(100deg,#3514c2 0%,#2a1170 32%,#1d0a3a 62%,#14081c 100%);
+  }
+  /* faint scan-line texture like the live site */
+  .hero::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.18;
+    background:repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 1px,transparent 1px 7px)}
+  nav{position:relative;z-index:5;display:flex;align-items:center;justify-content:space-between;
+    max-width:1300px;margin:0 auto;padding:22px 40px}
+  .logo{display:flex;align-items:center;gap:8px;font-weight:500;letter-spacing:.12em;font-size:15px}
+  .logo svg{width:22px;height:20px}
+  .links{display:flex;gap:26px;font-size:14px;color:var(--muted)}
+  .links a{color:inherit;text-decoration:none}
+  .btn{display:inline-flex;align-items:center;justify-content:center;border-radius:6px;
+    font-weight:600;text-decoration:none;color:#fff}
+  .btn-p{background:var(--violet)} .btn-s{background:rgba(255,255,255,.14)}
+  nav .btn{padding:10px 26px;font-size:14px}
+
+  .copy{position:relative;z-index:3;text-align:center;padding-top:28px;pointer-events:none}
+  /* line 2 is cut where the brain sits (mask built from the brain's silhouette) */
+  h1 .l2{-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-size:100% 100%;mask-size:100% 100%;transition:opacity .3s}
+  h1{font-weight:600;line-height:.98;letter-spacing:-.04em;font-size:clamp(58px,9.8vw,164px)}
+  h1 .l1{display:block;color:#fff;text-shadow:0 0 10px #fff,0 0 22px rgba(255,255,255,.55)}
+  h1 .l2{display:block;color:rgba(190,170,255,.45)}
+
+  /* the centerpiece */
+  .stage{position:relative;z-index:2;width:min(1180px,100%);margin:-104px auto 0;
+    height:clamp(400px,64vh,680px)}
+  .stage canvas{display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab}
+  .stage canvas:active{cursor:grabbing}
+  .stage.no-webgl{display:none}
+  .halo{position:absolute;left:50%;top:50%;width:62%;aspect-ratio:1;transform:translate(-50%,-50%);
+    border-radius:50%;pointer-events:none;
+    background:radial-gradient(circle,rgba(150,110,255,.22) 0%,rgba(150,110,255,0) 62%)}
+  .ring{position:absolute;left:50%;top:50%;width:min(640px,74%);aspect-ratio:1;transform:translate(-50%,-50%) rotateX(74deg);
+    border-radius:50%;border:1px solid rgba(185,166,255,.20);pointer-events:none;
+    box-shadow:0 0 40px rgba(140,100,255,.25), inset 0 0 40px rgba(140,100,255,.15)}
+  .ring.r2{width:min(760px,88%);border-style:dashed;border-color:rgba(185,166,255,.10)}
+
+  /* region annotation: a leader line out to plain text, like a callout in a figure */
+  .ann{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;overflow:visible}
+  .ann path{fill:none;stroke:rgba(255,255,255,.42);stroke-width:1}
+  .ann circle{fill:none;stroke:#fff;stroke-width:1}
+  .note{position:absolute;z-index:4;pointer-events:none;width:200px}
+  .note .nn{font-weight:500;font-size:15px;letter-spacing:-.01em;color:#fff;line-height:1.2}
+  .note .nd{margin-top:5px;font-size:12px;line-height:1.5;color:rgba(255,255,255,.58)}
+  .note.r{text-align:left} .note.l{text-align:right}
+  .note.c{text-align:center;width:240px} .note.c .nn{font-size:14px} .note.c .nd{font-size:11px}
+
+  .hud{position:absolute;z-index:3;left:24px;bottom:18px;font:500 10px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;
+    letter-spacing:.12em;color:rgba(185,166,255,.55);text-transform:uppercase;pointer-events:none}
+  .hud b{color:rgba(185,166,255,.9);font-weight:500}
+  .hint{position:absolute;z-index:3;right:24px;bottom:18px;font-size:12px;color:rgba(225,215,255,.5);pointer-events:none}
+
+  .cta{position:relative;z-index:3;text-align:center;padding:6px 20px 70px}
+  .cta .row{display:flex;gap:10px;justify-content:center}
+  .cta .btn{padding:15px 34px;font-size:18px}
+  .cta p{margin-top:0;font-size:20px;line-height:1.55;color:var(--muted)}
+
+  .mol-label{position:absolute;z-index:3;pointer-events:none;transform:translate(-50%,0);text-align:center;
+    white-space:nowrap;transition:opacity .25s}
+  .mol-label .mn{font-weight:500;font-size:10px;color:rgba(255,255,255,.8);letter-spacing:.04em}
+  .mol-label .mf{font:500 8px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.1em;color:rgba(185,166,255,.55)}
+  .mol-label .mh{margin-top:5px;font-size:9px;color:rgba(225,215,255,.6);letter-spacing:.02em}
+  .flag{position:fixed;left:12px;bottom:12px;z-index:50;font:600 11px/1 ui-monospace,Menlo,monospace;
+    background:#ffcc33;color:#000;padding:6px 9px;border-radius:4px}
+  @media (max-width:767px){ .links{display:none} nav{padding:18px 20px} .hud,.hint{display:none} }
+</style>
+<style>
+  html.embed nav, html.embed .flag{display:none}
+  html.embed .copy{padding-top:112px}
+  html.embed .hero{padding-bottom:40px}
+  html.embed, html.embed body{overflow:hidden}   /* the parent page scrolls, not the frame */       /* room for the live site's own nav above */
+  /* full page: the hero's own background fades out at the bottom, so the next section shows through */
+  html.embed, html.embed body{background:transparent!important}
+  html.embed .hero{background:none}
+  html.embed .hero::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(60% 55% at 50% 58%, rgba(120,80,255,.28) 0%, rgba(120,80,255,0) 70%),
+      linear-gradient(100deg,#3514c2 0%,#2a1170 32%,#1d0a3a 62%,#14081c 100%);
+    -webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 62%,transparent 100%);
+            mask-image:linear-gradient(to bottom,#000 0%,#000 62%,transparent 100%)}
+  html.embed .hero::before{z-index:1;
+    -webkit-mask-image:linear-gradient(to bottom,#000 62%,transparent 100%);
+            mask-image:linear-gradient(to bottom,#000 62%,transparent 100%)}
+  /* phones: title sized to the width, taller stage so the molecules can sit in a row under the brain */
+  @media (max-width:640px){
+    h1{font-size:11.4vw!important}
+    .stage, html.embed .stage{height:112vw!important;margin-top:-25vw!important}
+    html.embed .copy{padding-top:96px}
+    html.embed .hero, .hero{min-height:0!important}
+    .cta p{white-space:normal!important;font-size:12px!important;max-width:300px;margin:0 auto!important}
+    .hero{padding-bottom:84px}
+  }
+  /* tagline: one quiet line pinned to the bottom of the hero */
+  .cta{position:absolute!important;left:0;right:0;bottom:22px;padding:0 20px!important;z-index:3;pointer-events:none}
+  .cta p{margin:0!important;font-size:13px!important;line-height:1.4!important;letter-spacing:.02em;color:rgba(240,235,255,.74)!important;white-space:nowrap;text-shadow:0 1px 8px rgba(20,8,40,.6)}
+</style>
+<script>
+if (new URLSearchParams(location.search).has('embed')) {
+  const r = document.documentElement; r.classList.add('embed');
+  // inside the full page, size off the real browser window, not the frame (which grows to fit us)
+  // the host page tells us its window height (we size off that, not the frame, which grows to fit us)
+  const HOSTS = /^https:\/\/(www\.)?aurataroma\.io$|\.webflow\.io$|^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
+  addEventListener('message', e => {
+    if (!HOSTS.test(e.origin) || !e.data || e.data.aurat !== 'vh') return;
+    r.style.setProperty('--vh', (e.data.vh/100)+'px');
+  });
+  // and we tell it how tall the hero is, so the frame never scrolls on its own
+  addEventListener('DOMContentLoaded', () => {
+    const hero = document.querySelector('.hero');
+    const report = () => parent.postMessage({ aurat:'hero-height', h: Math.ceil(hero.getBoundingClientRect().height) }, '*');
+    new ResizeObserver(report).observe(hero); report();
+  });
+}
+</script>
+<style>
+  html.embed .hero{min-height:calc(var(--vh,1vh)*100)}
+  html.embed .stage{height:clamp(400px,calc(var(--vh,1vh)*64),680px)}
+</style>
+</head>
+<body>
+<section class="hero">
+  <nav>
+    <div class="logo"><svg viewBox="0 0 22 20"><path d="M11 0 22 20h-5.5L11 9.5 5.5 20H0z" fill="#fff"/></svg>AURAT AROMA</div>
+    <div class="links"><a href="#">Olfaxis™</a><a href="#">Neural AI</a><a href="#">Science</a></div>
+    <a class="btn btn-p" href="#">Contact</a>
+  </nav>
+
+  <div class="copy">
+    <h1><span class="l1">The Intelligent</span><span class="l2">Way to Smell</span></h1>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="halo"></div>
+    <svg class="ann" id="ann"><path id="annPath"/><circle id="annDot" r="3"/></svg>
+    <div class="note" id="note"><div class="nn" id="noteName"></div><div class="nd" id="noteDesc"></div></div>
+  </div>
+
+  <div class="cta">
+    <p>Aurat is an olfactory neuroscience company digitizing human scent perception.</p>
+  </div>
+</section>
+
+<script type="module">
+import * as THREE from './three.module.min.js';
+
+const REGIONS = {
+  oc:  {name:'Olfactory cortex',     tag:'Signal · 01', color:'#8f6bff',
+        d:'The first cortical stop. Receptor patterns become an odor identity.'},
+  amy: {name:'Amygdala',             tag:'Emotion · 02', color:'#ff9a3d',
+        d:'Attaches feeling to a scent, before you can name it.'},
+  th:  {name:'Thalamus',             tag:'Relay · 02', color:'#6f84ff',
+        d:'Passes the scent signal forward to the frontal cortex.'},
+  hip: {name:'Hippocampus',          tag:'Memory · 03', color:'#f4f1ff',
+        d:'Files the scent with memory, place and context.'},
+  ofc: {name:'Orbitofrontal cortex', tag:'Decision · 03', color:'#c9a8ff',
+        d:'Where a scent becomes conscious: liking, wanting, choosing.'},
+};
+
+const stage = document.getElementById('stage');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function webglOK(){ try{ const c=document.createElement('canvas'); return !!(c.getContext('webgl2')||c.getContext('webgl')); }catch(e){return false;} }
+if (!webglOK()) { stage.classList.add('no-webgl'); throw new Error('no webgl'); }
+
+// default: T1-template surface at 0.45; ?mesh=orig for the old smooth mask surface, ?mesh=0.35 / 0.55 to compare
+const meta = await fetch('./mesh.json').then(r=>r.json());
+const buf  = await fetch('./'+meta.src).then(r=>r.arrayBuffer());
+
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true, powerPreference:'high-performance'});
+renderer.setClearColor(0x000000, 0);
+renderer.autoClear = false;
+stage.prepend(renderer.domElement);
+const scene  = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(28, 1, 1, 4000);
+
+function geomOf(part){
+  const p = meta.parts[part], sc = meta.scale;
+  const pos = new Int16Array(buf, p.pos, p.verts*3);
+  const f = new Float32Array(p.verts*3);
+  for (let i=0;i<f.length;i++) f[i] = pos[i]*sc;
+  const idx = p.idxBytes===2 ? new Uint16Array(buf, p.idx, p.tris*3) : new Uint32Array(buf, p.idx, p.tris*3);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(f,3));
+  g.setIndex(new THREE.BufferAttribute(idx.slice(),1));
+  g.computeVertexNormals();
+  return g;
+}
+
+// mesh is already y-up, anterior toward -z
+const brain = new THREE.Group();
+scene.add(brain);
+
+const shellGeom = geomOf('shell');
+shellGeom.computeBoundingBox();
+const center = shellGeom.boundingBox.getCenter(new THREE.Vector3());
+const inner = new THREE.Group(); inner.position.copy(center).multiplyScalar(-1); brain.add(inner);
+
+const U = { uTime:{value:0}, uScan:{value:-200}, uPR:{value:Math.min(devicePixelRatio||1,2)} };
+
+const VS = `
+  uniform float uInflate;
+  varying vec3 vN; varying vec3 vP; varying vec3 vW;
+  void main(){
+    vec3 p = position + normal*uInflate;
+    vN = normalize(normalMatrix*normal);
+    vec4 mv = modelViewMatrix*vec4(p,1.0);
+    vP = mv.xyz; vW = (modelMatrix*vec4(p,1.0)).xyz;
+    gl_Position = projectionMatrix*mv;
+  }`;
+
+// glass shell: fresnel rim + a scan band sweeping up through it
+const SHELL_FS = `
+  uniform vec3 uA; uniform vec3 uB; uniform float uOpacity; uniform float uScan;
+  varying vec3 vN; varying vec3 vP; varying vec3 vW;
+  void main(){
+    vec3 N=normalize(vN), V=normalize(-vP);
+    float f = 1.0-abs(dot(N,V));
+    float a = (0.035 + pow(f,2.4)) * uOpacity;
+    float band = exp(-pow((vW.y-uScan)/3.2,2.0));
+    vec3 c = mix(uA,uB,f) + vec3(0.55,0.85,1.0)*band*1.4;
+    a += band*0.22*uOpacity;
+    gl_FragColor = vec4(c, clamp(a,0.0,1.0));
+  }`;
+
+const mkShell = (side, order, op) => {
+  const m = new THREE.ShaderMaterial({ vertexShader:VS, fragmentShader:SHELL_FS,
+    uniforms:{ uA:{value:new THREE.Color('#6b4dff')}, uB:{value:new THREE.Color('#e3d9ff')},
+               uOpacity:{value:op}, uInflate:{value:0}, uScan:U.uScan },
+    transparent:true, depthWrite:false, side, blending:THREE.AdditiveBlending });
+  const mesh = new THREE.Mesh(shellGeom, m); mesh.renderOrder = order; inner.add(mesh); return mesh;
+};
+mkShell(THREE.BackSide, -1, 0.38);
+const shellFront = mkShell(THREE.FrontSide, 10, 0.75);
+// flat white copy of the shell, only seen by the mask pass (layer 1)
+const silMesh = new THREE.Mesh(shellGeom, new THREE.MeshBasicMaterial({ color:0xffffff, side:THREE.DoubleSide }));
+silMesh.layers.set(1); shellFront.add(silMesh);
+
+// neuron dust: every shell vertex becomes a twinkling point
+{
+  const src = shellGeom.attributes;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', src.position);
+  g.setAttribute('normal', src.normal);
+  const ph = new Float32Array(src.position.count);
+  for (let i=0;i<ph.length;i++) ph[i] = Math.random()*6.283;
+  g.setAttribute('aPhase', new THREE.BufferAttribute(ph,1));
+  const m = new THREE.ShaderMaterial({
+    uniforms:{ uTime:U.uTime, uPR:U.uPR, uColor:{value:new THREE.Color('#cdbfff')}, uScan:U.uScan },
+    vertexShader:`
+      attribute float aPhase; uniform float uTime; uniform float uPR; uniform float uScan;
+      varying float vA;
+      void main(){
+        vec3 p = position + normal*0.9;
+        vec4 mv = modelViewMatrix*vec4(p,1.0);
+        vec3 w = (modelMatrix*vec4(p,1.0)).xyz;
+        float tw = 0.30;   // steady: nothing twinkles unless someone interacts
+        float facing = abs(dot(normalize(normalMatrix*normal), normalize(-mv.xyz)));
+        float band = exp(-pow((w.y-uScan)/4.0,2.0));
+        vA = (0.10 + 0.65*tw) * (0.35+0.65*(1.0-facing)) + band*0.9;
+        gl_PointSize = (1.2 + 1.8*tw + band*2.0) * uPR * (340.0/-mv.z);
+        gl_Position = projectionMatrix*mv;
+      }`,
+    fragmentShader:`
+      uniform vec3 uColor; varying float vA;
+      void main(){ float d=length(gl_PointCoord-0.5); if(d>0.5) discard;
+        gl_FragColor = vec4(uColor, smoothstep(0.5,0.0,d)*vA); }`,
+    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending });
+  const pts = new THREE.Points(g, m); pts.renderOrder = 11; inner.add(pts);
+}
+
+// solid structures inside the glass
+const REGION_FS = `
+  uniform vec3 uColor; uniform float uHi; uniform float uDim; uniform float uPulse;
+  varying vec3 vN; varying vec3 vP; varying vec3 vW;
+  void main(){
+    vec3 N=normalize(vN), V=normalize(-vP), L=normalize(vec3(0.4,0.8,0.6));
+    float d=max(dot(N,L),0.0), rim=pow(1.0-abs(dot(N,V)),2.2);
+    vec3 c = uColor*(0.28+0.7*d) + uColor*rim*0.9 + vec3(1.0)*rim*0.12;
+    c += uColor*uPulse*1.1 + vec3(1.0)*uPulse*0.25;
+    c += uHi*(uColor*0.5 + vec3(0.25)*rim);
+    c = mix(c, c*0.25, uDim);
+    gl_FragColor = vec4(c,1.0);
+  }`;
+const regionMeshes = new Map(), centroids = {};
+for (const id of Object.keys(REGIONS)) {
+  if (!meta.parts[id]) continue;
+  const g = geomOf(id); g.computeBoundingBox();
+  centroids[id] = g.boundingBox.getCenter(new THREE.Vector3());
+  // every structure is bilateral: its midpoint sits on the midline, between the two
+  // hemispheres, so pathways use one centroid per side
+  { const P=g.attributes.position, L=new THREE.Vector3(), R=new THREE.Vector3(); let nl=0, nr=0;
+    for (let i=0;i<P.count;i++){ const x=P.getX(i); if (x<0){L.x+=x;L.y+=P.getY(i);L.z+=P.getZ(i);nl++;} else {R.x+=x;R.y+=P.getY(i);R.z+=P.getZ(i);nr++;} }
+    centroids[id+'_L']=L.divideScalar(nl); centroids[id+'_R']=R.divideScalar(nr); }
+  const m = new THREE.ShaderMaterial({ vertexShader:VS, fragmentShader:REGION_FS,
+    uniforms:{ uColor:{value:new THREE.Color(REGIONS[id].color)}, uHi:{value:0}, uDim:{value:0},
+               uPulse:{value:0}, uInflate:{value:0} } });
+  const mesh = new THREE.Mesh(g, m); mesh.userData.id = id; inner.add(mesh); regionMeshes.set(id, mesh);
+}
+
+// the scent pathway: nose -> olfactory cortex -> (amygdala -> hippocampus) and (thalamus -> OFC)
+// --- keep every pathway inside the brain ---
+// a point is inside the shell if a ray from it crosses the surface an odd number of times
+const hull = new THREE.Mesh(shellGeom, new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
+const probe = new THREE.Raycaster();
+const DIRS = [new THREE.Vector3(1,0.31,0.17).normalize(), new THREE.Vector3(-0.23,1,0.41).normalize()];
+function inside(p){
+  return DIRS.every(d => { probe.set(p, d); return probe.intersectObject(hull, false).length % 2 === 1; });
+}
+// entry: the inferior frontal surface just in front of the OFC, where the olfactory
+// tract runs in - pushed forward and down only as far as it stays inside, with a margin
+const ant = centroids.ofc.clone().sub(centroids.hip).setY(0).normalize();
+const downV = new THREE.Vector3(0,-1,0);
+for (const side of ['L','R']){
+  const o = centroids['ofc_'+side];
+  let entry = o.clone();
+  for (let k=40; k>=0; k-=2){
+    const c = o.clone().addScaledVector(ant, k).addScaledVector(downV, k*0.3);
+    const margin = c.clone().addScaledVector(ant, 6).addScaledVector(downV, 3);
+    if (inside(c) && inside(margin)) { entry = c; break; }
+  }
+  centroids['entry_'+side] = entry;
+}
+const up = new THREE.Vector3(0,1,0);
+// bow each arc upward for legibility, but flatten the bow until every sample is inside
+function arc(a,b,lift){
+  const A=centroids[a], B=centroids[b];
+  for (let L=lift; L>=0; L-=2){
+    const mid = A.clone().add(B).multiplyScalar(0.5).addScaledVector(up, L);
+    const c = new THREE.QuadraticBezierCurve3(A.clone(), mid, B.clone());
+    let ok = true;
+    for (let i=1;i<20 && ok;i++) ok = inside(c.getPoint(i/20));
+    if (ok) return c;
+  }
+  return new THREE.LineCurve3(A.clone(), B.clone());
+}
+const SEGS = ['L','R'].flatMap(side => [
+  {a:'entry', b:'oc',  t0:0.0, dur:1.2, lift:6,  step:'olfactory input'},
+  {a:'oc',    b:'amy', t0:1.2, dur:1.0, lift:8,  step:'emotion'},
+  {a:'oc',    b:'th',  t0:3.3, dur:1.3, lift:14, step:'relay'},
+  {a:'amy',   b:'hip', t0:2.2, dur:1.1, lift:10, step:'memory'},
+  {a:'th',    b:'ofc', t0:4.6, dur:1.4, lift:18, step:'perception'},
+].map(s => ({...s, rid:s.b, a:s.a+'_'+side, b:s.b+'_'+side})));
+const TRAIL = 14;
+SEGS.forEach(s => {
+  s.curve = arc(s.a, s.b, s.lift);
+  s.tube = new THREE.Mesh(new THREE.TubeGeometry(s.curve, 48, 0.45, 6, false),
+    new THREE.MeshBasicMaterial({color:'#b9a6ff', transparent:true, opacity:0,
+      blending:THREE.AdditiveBlending, depthWrite:false, depthTest:false}));
+  s.tube.renderOrder = 12; s.tube.visible = false; inner.add(s.tube);
+});
+// the real route from the nose to each structure, as a chain of destinations
+const ROUTES = { oc:['oc'], amy:['oc','amy'], hip:['oc','amy','hip'], th:['oc','th'], ofc:['oc','th','ofc'] };
+let run = null;   // {start, segs:[{s, t0}], end}
+function trace(target){
+  const chain = ROUTES[target]; let t0 = 0; const segs = [];
+  chain.forEach(rid => {
+    const both = SEGS.filter(s => s.rid === rid);           // left and right hemisphere together
+    both.forEach(s => segs.push({s, t0}));
+    t0 += both[0].dur;
+  });
+  run = { start: U.uTime.value, segs, end: t0 };
+}
+// an inhaled compound: the whole pathway, both branches, on their natural timing
+function traceAll(compound){
+  run = { start: U.uTime.value, segs: SEGS.map(s => ({s, t0:s.t0})),
+          end: Math.max(...SEGS.map(s => s.t0 + s.dur)), compound, speed: 0.7 };   // slower, so each note can be read
+}
+const pulseGeom = new THREE.BufferGeometry();
+const pulsePos = new Float32Array(SEGS.length*TRAIL*3), pulseA = new Float32Array(SEGS.length*TRAIL);
+pulseGeom.setAttribute('position', new THREE.BufferAttribute(pulsePos,3));
+pulseGeom.setAttribute('aA', new THREE.BufferAttribute(pulseA,1));
+const pulses = new THREE.Points(pulseGeom, new THREE.ShaderMaterial({
+  uniforms:{uPR:U.uPR},
+  vertexShader:`attribute float aA; uniform float uPR; varying float vA;
+    void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vA=aA;
+      gl_PointSize = (3.0+13.0*aA)*uPR*(340.0/-mv.z); gl_Position=projectionMatrix*mv; }`,
+  fragmentShader:`varying float vA; void main(){ float d=length(gl_PointCoord-0.5); if(d>0.5) discard;
+      vec3 c = mix(vec3(0.6,0.5,1.0), vec3(1.0), vA);
+      gl_FragColor=vec4(c, smoothstep(0.5,0.0,d)*vA); }`,
+  transparent:true, depthWrite:false, depthTest:false, blending:THREE.AdditiveBlending }));
+pulses.renderOrder = 13; pulses.frustumCulled = false; inner.add(pulses);
+
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+// ---- floating compounds (PubChem 3D conformers, every atom and bond as published) ----
+const MOLS = await fetch('./molecules.json').then(r=>r.json());
+const molScene = new THREE.Scene();
+const molCam = new THREE.PerspectiveCamera(28, 1, 1, 4000);
+molCam.position.set(0,0,385); molCam.lookAt(0,0,0);
+molScene.add(new THREE.HemisphereLight('#efe9ff', '#2a1260', 1.2));
+{ const k = new THREE.DirectionalLight('#ffffff', 2.2); k.position.set(60,90,140); molScene.add(k);
+  const r = new THREE.DirectionalLight('#8f6bff', 1.6); r.position.set(-90,-40,-60); molScene.add(r); }
+// clear glass atoms in white and purple, lit like the brain shell (bright rim, clear centre)
+const EL = { C:{r:0.40, c:'#b9a6ff'}, H:{r:0.22, c:'#ffffff'}, O:{r:0.46, c:'#e0a8ff'} };
+const MSCALE = 3.3;
+const sphereG = new THREE.SphereGeometry(1, 28, 20), cylG = new THREE.CylinderGeometry(1, 1, 1, 14);
+const molGroups = [];
+const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'), gr = x.createRadialGradient(64,64,0,64,64,64);
+  gr.addColorStop(0,'rgba(255,255,255,0.9)'); gr.addColorStop(0.25,'rgba(200,180,255,0.45)');
+  gr.addColorStop(0.6,'rgba(140,100,255,0.12)'); gr.addColorStop(1,'rgba(140,100,255,0)');
+  x.fillStyle = gr; x.fillRect(0,0,128,128); return new THREE.CanvasTexture(c); })();
+MOLS.forEach((m, mi) => {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const mats = {};
+  const mat = (key, color, base=0.10) => mats[key] || (mats[key] = new THREE.ShaderMaterial({
+    vertexShader:VS,
+    fragmentShader:`uniform vec3 uColor; uniform float uOpacity; uniform float uBase;
+      varying vec3 vN; varying vec3 vP;
+      void main(){ vec3 N=normalize(vN), V=normalize(-vP);
+        float f = 1.0-abs(dot(N,V));
+        float spec = pow(max(dot(reflect(-normalize(vec3(-0.4,0.7,0.6)),N),V),0.0),24.0);
+        vec3 c = mix(uColor, vec3(1.0), 0.45*f) + vec3(1.0)*spec*0.8;
+        gl_FragColor = vec4(c, (uBase + 0.95*pow(f,1.7) + spec*0.6)*uOpacity); }`,
+    uniforms:{ uColor:{value:new THREE.Color(color)}, uOpacity:{value:1}, uBase:{value:base}, uInflate:{value:0} },
+    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending }));
+  const P = m.atoms.map(a => new THREE.Vector3(a[0],a[1],a[2]));
+  const ctr = P.reduce((acc,v)=>acc.add(v), new THREE.Vector3()).multiplyScalar(1/P.length);
+  P.forEach(v => v.sub(ctr).multiplyScalar(MSCALE));
+  m.atoms.forEach((a,i) => {
+    const e = EL[a[3]] || EL.C;
+    const s = new THREE.Mesh(sphereG, mat(a[3], e.c));
+    s.scale.setScalar(e.r*MSCALE); s.position.copy(P[i]); body.add(s);
+  });
+  const nbrs = m.atoms.map(() => []);
+  m.bonds.forEach(([a,b]) => { nbrs[a].push(b); nbrs[b].push(a); });
+  const bondMat = mat('bond', '#ffffff', 0.22);
+  const stick = (A, B, r) => {
+    const d = B.clone().sub(A), c = new THREE.Mesh(cylG, bondMat);
+    c.scale.set(r, d.length(), r); c.position.copy(A).addScaledVector(d, 0.5);
+    c.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), d.normalize()); body.add(c);
+  };
+  m.bonds.forEach(([a,b,order]) => {
+    const A = P[a], B = P[b];
+    if (order === 1) { stick(A, B, 0.10*MSCALE); return; }
+    // double bond: two sticks, offset within the plane of a neighbouring bond
+    const d = B.clone().sub(A).normalize();
+    const n = [...nbrs[a].filter(x=>x!==b).map(x=>P[x].clone().sub(A)), ...nbrs[b].filter(x=>x!==a).map(x=>P[x].clone().sub(B))][0]
+              || new THREE.Vector3(0,0,1);
+    const off = n.clone().sub(d.clone().multiplyScalar(n.dot(d))).normalize().multiplyScalar(0.13*MSCALE);
+    stick(A.clone().add(off), B.clone().add(off), 0.065*MSCALE);
+    stick(A.clone().sub(off), B.clone().sub(off), 0.065*MSCALE);
+  });
+  // invisible grab sphere: ball-and-stick is mostly empty space, so clicks fall between atoms
+  const R = Math.max(...P.map(v => v.length())) + 7;
+  const hit = new THREE.Mesh(new THREE.SphereGeometry(R, 16, 12),
+    new THREE.MeshBasicMaterial({ transparent:true, opacity:0, depthWrite:false, colorWrite:false }));
+  g.add(hit);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map:glowTex, transparent:true, opacity:0,
+    depthWrite:false, blending:THREE.AdditiveBlending }));
+  glow.scale.setScalar(R*2.2); g.add(glow);
+  const lab = document.createElement('div'); lab.className = 'mol-label';
+  lab.innerHTML = `<div class="mn">${m.name}</div><div class="mf">${m.formula} · ${m.note}</div><div class="mh">Drag into the brain</div>`;
+  // captions removed: lab stays detached so the loop's positioning is harmless
+  g.userData = { mol:m, mats:Object.values(mats), lab, hit, glow, state:'idle', phase:mi*2.1, vis:0.5, k:0, from:new THREE.Vector3(), to:new THREE.Vector3() };
+  g.traverse(o => { o.userData.molRoot = g; });
+  molScene.add(g); molGroups.push(g);
+});
+// homes in the molecule camera's z=0 plane, either side of the brain
+function homeOf(i, out){
+  const halfH = Math.tan(THREE.MathUtils.degToRad(molCam.fov/2))*molCam.position.z, halfW = halfH*molCam.aspect;
+  const H = (NARROW ? [[-0.62, -0.76], [0.0, -0.80], [0.62, -0.76]]      // phones: a row under the brain
+                    : [[-0.72, 0.12], [0.72, 0.36], [0.70, -0.30]])[i];   // linalool left; vanillin, limonene right
+  return out.set(H[0]*halfW, H[1]*halfH, 0);
+}
+const zPlane = new THREE.Plane(new THREE.Vector3(0,0,1), 0);
+function toPlane(ndcV, out){ ray.setFromCamera(ndcV, molCam); return ray.ray.intersectPlane(zPlane, out); }
+function setOpacity(g, o){ g.userData.mats.forEach(m => { m.uniforms.uOpacity.value = o; }); }
+// the nose entry, midway between the two olfactory tracts, seen through the brain camera
+function noseOnPlane(out){
+  const e = centroids.entry_L.clone().add(centroids.entry_R).multiplyScalar(0.5);
+  inner.localToWorld(e).project(camera);
+  return toPlane(new THREE.Vector2(e.x, e.y), out);
+}
+const SIDE_AZ = -0.95, SIDE_EL = 0.12;
+function sendToBrain(g){
+  const u = g.userData; u.state = 'fly'; u.k = 0; u.from.copy(g.position);
+  S.tAz = SIDE_AZ + Math.round((S.tAz - SIDE_AZ)/(2*Math.PI))*2*Math.PI; S.tEl = SIDE_EL;
+  S.lastInput = U.uTime.value;
+  noseOnPlane(u.to);
+}
+
+// ---- interaction ----
+const HERO = { az:-0.95, el:0.12, dist:440 };
+let NARROW = false;     // the resting view the title is cut to
+const S = { az:-0.95, el:0.12, dist:440, tAz:-0.95, tEl:0.12, tDist:440,
+            dragging:false, hov:null, lastInput:-10, mx:0, my:0, visible:true };
+const el = renderer.domElement;
+let px=0, py=0, moved=false, pinned=null, dragMol=null, hoverMol=null;
+
+function pick(ev){
+  const b = el.getBoundingClientRect();
+  ndc.set(((ev.clientX-b.left)/b.width)*2-1, -((ev.clientY-b.top)/b.height)*2+1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects([...regionMeshes.values()], false)[0];
+  return hit ? hit.object.userData.id : null;
+}
+function setNdc(ev){ const b = el.getBoundingClientRect();
+  ndc.set(((ev.clientX-b.left)/b.width)*2-1, -((ev.clientY-b.top)/b.height)*2+1); }
+function pickMol(ev){
+  setNdc(ev); ray.setFromCamera(ndc, molCam);
+  const h = ray.intersectObjects(molGroups.filter(g => g.userData.state==='idle').map(g => g.userData.hit), false)[0];
+  return h ? h.object.userData.molRoot : null;
+}
+function overBrain(ev){ setNdc(ev); ray.setFromCamera(ndc, camera); return ray.intersectObject(shellFront, false).length > 0; }
+el.addEventListener('pointerdown', ev => {
+  px=ev.clientX; py=ev.clientY; moved=false; el.setPointerCapture(ev.pointerId); S.lastInput=U.uTime.value;
+  const g = pickMol(ev);
+  if (g) { dragMol = g; g.userData.state = 'drag'; el.style.cursor = 'grabbing'; return; }
+  S.dragging=true;
+});
+el.addEventListener('pointermove', ev => {
+  const b = el.getBoundingClientRect();
+  S.mx = ((ev.clientX-b.left)/b.width)*2-1; S.my = ((ev.clientY-b.top)/b.height)*2-1;
+  if (dragMol) {
+    if (Math.abs(ev.clientX-px)+Math.abs(ev.clientY-py)>3) moved=true;
+    setNdc(ev); toPlane(ndc, dragMol.position); S.lastInput=U.uTime.value; return;
+  }
+  if (S.dragging) {
+    const dx=ev.clientX-px, dy=ev.clientY-py; if (Math.abs(dx)+Math.abs(dy)>3) moved=true;
+    S.tAz -= dx*0.008; S.tEl = Math.max(-0.9, Math.min(0.9, S.tEl + dy*0.005));
+    px=ev.clientX; py=ev.clientY; S.lastInput=U.uTime.value; return;
+  }
+  if (ev.pointerType === 'mouse') { const over = pickMol(ev); hoverMol = over; el.style.cursor = over ? 'grab' : ''; setHover(over || (run && run.mol) ? null : pick(ev)); }
+});
+el.addEventListener('pointerup', ev => {
+  if (dragMol) {
+    const g = dragMol; dragMol = null; el.style.cursor = '';
+    // a tap sends it too, so it works without dragging on a phone
+    if (!moved || overBrain(ev)) sendToBrain(g);
+    else { const u = g.userData; u.state = 'home'; u.k = 0; u.from.copy(g.position); }
+    try{ el.releasePointerCapture(ev.pointerId); }catch(e){}
+    return;
+  }
+  if (S.dragging && !moved) { const id = pick(ev); pinned = (id && id!==pinned) ? id : null; setHover(pinned); if (pinned) trace(pinned); }
+  S.dragging=false; try{ el.releasePointerCapture(ev.pointerId); }catch(e){}
+});
+el.addEventListener('pointerleave', () => { hoverMol = null; if (!S.dragging) { S.mx=S.my=0; setHover(pinned); } });
+
+const note = document.getElementById('note'), annPath = document.getElementById('annPath'),
+      annDot = document.getElementById('annDot'), ann = document.getElementById('ann');
+const N = { id:null, shown:null, a:0, draw:0 };          // which region the note is about, fade, line draw-in
+function setHover(id){
+  id = id || pinned;
+  if (id === S.hov) return; S.hov = id;
+  regionMeshes.forEach((m,k) => { m.material.uniforms.uHi.value = k===id?1:0; m.material.uniforms.uDim.value = id && k!==id ? 0.6 : 0; });
+  if (id) S.lastInput = U.uTime.value;
+}
+
+new IntersectionObserver(e => { S.visible = e[0].isIntersecting; }, {threshold:0.01}).observe(stage);
+function resize(){ const w=stage.clientWidth, h=stage.clientHeight; if(!w||!h) return;
+  renderer.setPixelRatio(U.uPR.value); renderer.setSize(w,h,false);
+  camera.aspect=w/h; camera.updateProjectionMatrix(); molCam.aspect=w/h; molCam.updateProjectionMatrix();
+  NARROW = w/h < 1.2;
+  // pull the camera back until the brain's widest view fits the width (phones), never closer than the desktop view
+  HERO.dist = Math.max(440, 112/(Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*(w/h)));
+  S.tDist = HERO.dist; if (!S.dragging) S.dist = HERO.dist;
+  buildTitleMask(); }
+// cut line 2 of the title around the brain's silhouette at the hero view
+const l2 = document.querySelector('h1 .l2');
+let silRT = null;
+function buildTitleMask(){
+  const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
+  const pr = Math.min(2, devicePixelRatio || 1), sw = Math.round(w*pr), sh = Math.round(h*pr);
+  if (!silRT || silRT.width !== sw || silRT.height !== sh) { if (silRT) silRT.dispose(); silRT = new THREE.WebGLRenderTarget(sw, sh, { samples:4 }); }
+  const cam = new THREE.PerspectiveCamera(camera.fov, w/h, camera.near, camera.far);
+  const ce = Math.cos(HERO.el);
+  cam.position.set(HERO.dist*ce*Math.sin(HERO.az), HERO.dist*Math.sin(HERO.el), HERO.dist*ce*Math.cos(HERO.az));
+  cam.lookAt(0,4,0); cam.layers.set(1); cam.updateMatrixWorld();
+  scene.updateMatrixWorld(true);
+  renderer.setRenderTarget(silRT); renderer.clear(); renderer.render(scene, cam); renderer.setRenderTarget(null);
+  const px = new Uint8Array(sw*sh*4); renderer.readRenderTargetPixels(silRT, 0, 0, sw, sh, px);
+  const sc = document.createElement('canvas'); sc.width = sw; sc.height = sh;
+  const sx = sc.getContext('2d'), img = sx.createImageData(sw, sh);
+  for (let y = 0; y < sh; y++) img.data.set(px.subarray((sh-1-y)*sw*4, (sh-y)*sw*4), y*sw*4);   // GL rows are bottom-up
+  sx.putImageData(img, 0, 0);
+  const sr = stage.getBoundingClientRect(), lr = l2.getBoundingClientRect();
+  const mc = document.createElement('canvas'); mc.width = Math.ceil(lr.width*pr); mc.height = Math.ceil(lr.height*pr);
+  const m = mc.getContext('2d'); m.scale(pr, pr);
+  m.fillStyle = '#fff'; m.fillRect(0, 0, lr.width, lr.height);
+  m.globalCompositeOperation = 'destination-out';
+  const ox = sr.left - lr.left, oy = sr.top - lr.top, gap = Math.max(5, lr.height*0.08);   // clean margin around the brain
+  for (let a = 0; a < 24; a++) { const th = a/24*Math.PI*2; m.drawImage(sc, ox+Math.cos(th)*gap, oy+Math.sin(th)*gap, w, h); }
+  m.drawImage(sc, ox, oy, w, h);
+  const url = `url(${mc.toDataURL()})`;
+  l2.style.webkitMaskImage = url; l2.style.maskImage = url;
+}
+new ResizeObserver(resize).observe(stage); resize();
+document.fonts && document.fonts.ready.then(buildTitleMask);
+
+// ---- loop ----
+const hudStep = { textContent:'' };   // readout removed from the page
+const clock = new THREE.Clock(); const tmp = new THREE.Vector3(); const wp = new THREE.Vector3();
+function tick(){
+  requestAnimationFrame(tick);
+  if (!S.visible || document.hidden) { clock.getDelta(); return; }
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = U.uTime.value += dt;
+
+  // idle: slow spin + gentle mouse parallax
+  const idle = !S.dragging && !S.hov && !run && (t - S.lastInput > 3);
+  if (idle) { S.tAz = HERO.az + Math.round((S.tAz - HERO.az)/(2*Math.PI))*2*Math.PI; S.tEl = HERO.el; S.tDist = HERO.dist; }
+  const k = 1 - Math.pow(0.0009, dt);
+  S.az += (S.tAz - S.az)*k;
+  S.el += (S.tEl - S.el)*k;
+  // line 2's cut-out only fits the hero view: soften the line while the brain is turned away
+  { const da = Math.abs(((S.az-HERO.az)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI) + Math.abs(S.el-HERO.el) + Math.abs(S.dist-HERO.dist)/120;
+    l2.style.opacity = Math.max(0.12, Math.min(1, 1 - (da-0.01)*9)).toFixed(3); }
+  S.dist += (S.tDist - S.dist)*k;
+
+  // scan band removed (too distracting): parked far below the brain so it never shows
+  U.uScan.value = -999;
+
+  // pulses: only while a click-triggered trace is running
+  pulseA.fill(0);
+  SEGS.forEach(s => { s.tube.material.opacity = 0; s.tube.visible = false; });
+  let step = 'click a region';
+  if (run){
+    const rt = (t - run.start) * (run.speed || 1);
+    const fade = rt < run.end + 1.2 ? 1 : Math.max(0, 1 - (rt - run.end - 1.2)/1.2);   // hold the finished path, then fade
+    run.fade = fade; run.lit = run.lit || {};
+    run.segs.forEach(({s, t0}) => {
+      const si = SEGS.indexOf(s), u = (rt - t0)/s.dur;
+      if (u > 0){ s.tube.visible = true; s.tube.material.opacity = 0.32*fade; }
+      for (let i=0;i<TRAIL;i++){
+        const ui = u - i*0.035, o = si*TRAIL+i;
+        if (ui>=0 && ui<=1){ s.curve.getPoint(ui, tmp); pulsePos.set([tmp.x,tmp.y,tmp.z], o*3); pulseA[o] = 1 - i/TRAIL; }
+      }
+      if (u>=0 && u<=1) step = s.step;
+      const m = regionMeshes.get(s.rid);
+      if (m && u>=1 && u<1+0.9/s.dur) m.material.uniforms.uPulse.value = Math.max(m.material.uniforms.uPulse.value, 1);
+      if (u >= 1 && !run.lit[s.rid]) { run.lit[s.rid] = 1; run.latest = s.rid; }
+    });
+    if (rt >= run.end) step = 'done';
+    if (run.compound) step = run.compound.toLowerCase() + ' · ' + step;
+    if (fade === 0) run = null;
+  }
+  hudStep.textContent = step;
+  regionMeshes.forEach((m,id) => { const U2 = m.material.uniforms.uPulse;
+    U2.value = Math.max(U2.value * Math.pow(0.08, dt), run && run.lit && run.lit[id] ? 0.5*run.fade : 0); });
+  pulseGeom.attributes.position.needsUpdate = true; pulseGeom.attributes.aA.needsUpdate = true;
+
+  const ce = Math.cos(S.el);
+  camera.position.set(S.dist*ce*Math.sin(S.az), S.dist*Math.sin(S.el), S.dist*ce*Math.cos(S.az));
+  camera.lookAt(0,4,0);
+  // molecules: float at home, follow the pointer, fly into the nose, come back after
+  const ease = x => x<0.5 ? 2*x*x : 1-Math.pow(-2*x+2,2)/2;
+  molGroups.forEach((g,i) => {
+    const u = g.userData, body = g.children[0];
+    homeOf(i, tmp);
+    if (!reduced) { body.rotation.y += dt*0.25; body.rotation.x = 0.35*Math.sin(t*0.3+u.phase); }
+    const focus = hoverMol === g || u.state === 'drag';
+    u.vis += ((focus ? 1 : (run ? 0.15 : 0.5)) - u.vis) * Math.min(1, dt*8);
+    if (u.state === 'idle') {
+      g.position.set(tmp.x, tmp.y + (reduced?0:Math.sin(t*0.7+u.phase)*3), 0); g.scale.setScalar(1); setOpacity(g, u.vis);
+    } else if (u.state === 'home') {
+      u.k = Math.min(1, u.k + dt/0.5); g.position.lerpVectors(u.from, tmp, ease(u.k)); setOpacity(g, u.vis); if (u.k>=1) u.state='idle';
+    } else if (u.state === 'fly') {
+      u.k = Math.min(1, u.k + dt/0.85); const e = ease(u.k);
+      noseOnPlane(u.to);
+      g.position.lerpVectors(u.from, u.to, e); g.scale.setScalar(1 - 0.45*e); setOpacity(g, u.vis + (1-u.vis)*e);
+      if (u.k >= 1) { u.state = 'dock'; traceAll(u.mol.name); run.mol = g; }
+    } else if (u.state === 'dock') {
+      noseOnPlane(tmp); g.position.lerp(tmp, Math.min(1, dt*10)); g.scale.setScalar(0.55);
+      if (!run || run.mol !== g) { u.state = 'leave'; u.k = 0; }
+      else { u.op = run.fade; setOpacity(g, u.op); }      // fades out with its own signal
+    } else if (u.state === 'leave') {
+      u.k = Math.min(1, u.k + dt/0.4); setOpacity(g, (u.op ?? 1)*(1-u.k));
+      if (u.k >= 1) { u.state = 'gone'; u.back = t + 0.5; }
+    } else if (u.state === 'gone') {
+      setOpacity(g, 0); if (t >= u.back) { u.state = 'return'; u.k = 0; }
+    } else if (u.state === 'return') {
+      u.k = Math.min(1, u.k + dt/0.9); g.position.copy(tmp); g.scale.setScalar(0.6+0.4*ease(u.k)); setOpacity(g, 0.5*ease(u.k));
+      if (u.k >= 1) u.state = 'idle';
+    }
+    const gl = u.state==='fly' ? ease(u.k)*0.9 : u.state==='dock' ? 0.9*(u.op ?? 1) : u.state==='leave' ? 0.9*(u.op ?? 1)*(1-u.k) : 0;
+    u.glow.material.opacity = gl;
+    // caption under the molecule
+    const show = focus;
+    wp.copy(g.position).add(new THREE.Vector3(0,-19,0)).project(molCam);
+    u.lab.style.left = ((wp.x*0.5+0.5)*stage.clientWidth)+'px';
+    u.lab.style.top  = ((-wp.y*0.5+0.5)*stage.clientHeight)+'px';
+    u.lab.style.opacity = show ? 1 : 0;
+  });
+
+  renderer.clear();
+  renderer.render(scene, camera);
+  renderer.clearDepth();
+  renderer.render(molScene, molCam);
+
+  // region note: hover wins; otherwise the region the signal reached most recently
+  const want = (run && run.mol) ? (run.fade > 0.05 ? run.latest || null : null) : (S.hov || null);   // a compound's run owns the note
+  if (want !== N.id) { N.id = want; }
+  if (N.shown !== N.id && N.a < 0.02) {                 // swap content only once the old note has faded
+    N.shown = N.id; N.draw = 0;
+    if (N.shown) { const r = REGIONS[N.shown];
+      document.getElementById('noteName').textContent = r.name;
+      document.getElementById('noteDesc').textContent = r.d; }
+  }
+  N.a += (((N.shown && N.shown === N.id) ? 1 : 0) - N.a) * Math.min(1, dt*9);
+  if (N.shown) N.draw = Math.min(1, N.draw + dt*3.2);
+  note.style.opacity = ann.style.opacity = N.a.toFixed(3);
+  if (N.shown && N.a > 0.01) {
+    // anchor on the hemisphere nearer the viewer, so the dot sits on the visible side
+    const cL = inner.localToWorld(wp.copy(centroids[N.shown+'_L'])).clone();
+    const cR = inner.localToWorld(wp.copy(centroids[N.shown+'_R'])).clone();
+    const a3 = cL.distanceTo(camera.position) < cR.distanceTo(camera.position) ? cL : cR;
+    a3.project(camera);
+    const W = stage.clientWidth, H = stage.clientHeight;
+    const x = (a3.x*0.5+0.5)*W, y = (-a3.y*0.5+0.5)*H, cx = W/2;
+    if (NARROW) {                                          // phones: no room at the sides, so the note sits under the brain
+      const ty = H*0.80, ky = ty - 8;
+      annPath.setAttribute('d', `M${x},${y} L${x},${ky} L${cx},${ky}`);
+      const len = annPath.getTotalLength(); annPath.style.strokeDasharray = len;
+      annPath.style.strokeDashoffset = (len*(1-N.draw)).toFixed(1);
+      annDot.setAttribute('cx', x); annDot.setAttribute('cy', y);
+      note.className = 'note c';
+      note.style.left = (cx - 120) + 'px'; note.style.top = ty + 'px';
+      note.style.transform = `translateY(${((1-N.draw)*4).toFixed(1)}px)`;
+    } else {
+    const reach = H*0.47;                                 // clear of the brain's silhouette
+    const left = x < cx;
+    const ex = left ? cx - reach : cx + reach;            // elbow sits outside the brain
+    const ty = Math.min(H-60, Math.max(30, y - 26));
+    const tx = left ? ex - 14 : ex + 14;
+    // line: region -> short diagonal up to text baseline -> across to the text
+    const kx = x + (left ? -1 : 1)*Math.min(40, Math.abs(ex - x)*0.3), ky = ty + 9;
+    const d = `M${x},${y} L${kx},${ky} L${ex},${ky}`;
+    annPath.setAttribute('d', d);
+    const len = annPath.getTotalLength(); annPath.style.strokeDasharray = len;
+    annPath.style.strokeDashoffset = (len*(1-N.draw)).toFixed(1);
+    annDot.setAttribute('cx', x); annDot.setAttribute('cy', y);
+    note.className = 'note ' + (left ? 'l' : 'r');
+    note.style.left = (left ? tx - 200 : tx) + 'px';
+    note.style.top = ty + 'px';
+    note.style.transform = `translateY(${((1-N.draw)*4).toFixed(1)}px)`;
+    }
+  }
+}
+tick();
+
+</script>
+</body>
+</html>
