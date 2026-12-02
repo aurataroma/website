@@ -127,7 +127,10 @@ if (new URLSearchParams(location.search).has('embed')) {
   // and we tell it how tall the hero is, so the frame never scrolls on its own
   addEventListener('DOMContentLoaded', () => {
     const hero = document.querySelector('.hero');
-    const report = () => parent.postMessage({ aurat:'hero-height', h: Math.ceil(hero.getBoundingClientRect().height) }, '*');
+    // a 0-tall frame measures a 0-tall hero; reporting that locks the frame shut until the page
+    // finishes loading, so ignore implausibly small heights and keep the host's 100vh default
+    const report = () => { const h = Math.ceil(hero.getBoundingClientRect().height);
+      if (h >= 240) parent.postMessage({ aurat:'hero-height', h }, '*'); };
     new ResizeObserver(report).observe(hero); report();
   });
 }
