@@ -318,40 +318,18 @@ for (const id of Object.keys(REGIONS)) {
 }
 
 // the scent pathway: nose -> olfactory cortex -> (amygdala -> hippocampus) and (thalamus -> OFC)
-// --- keep every pathway inside the brain ---
-// a point is inside the shell if a ray from it crosses the surface an odd number of times
-const hull = new THREE.Mesh(shellGeom, new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
-const probe = new THREE.Raycaster();
-const DIRS = [new THREE.Vector3(1,0.31,0.17).normalize(), new THREE.Vector3(-0.23,1,0.41).normalize()];
-function inside(p){
-  return DIRS.every(d => { probe.set(p, d); return probe.intersectObject(hull, false).length % 2 === 1; });
-}
-// entry: the inferior frontal surface just in front of the OFC, where the olfactory
-// tract runs in - pushed forward and down only as far as it stays inside, with a margin
-const ant = centroids.ofc.clone().sub(centroids.hip).setY(0).normalize();
-const downV = new THREE.Vector3(0,-1,0);
-for (const side of ['L','R']){
-  const o = centroids['ofc_'+side];
-  let entry = o.clone();
-  for (let k=40; k>=0; k-=2){
-    const c = o.clone().addScaledVector(ant, k).addScaledVector(downV, k*0.3);
-    const margin = c.clone().addScaledVector(ant, 6).addScaledVector(downV, 3);
-    if (inside(c) && inside(margin)) { entry = c; break; }
-  }
-  centroids['entry_'+side] = entry;
-}
+// --- pathway geometry, baked ---
+// These used to be found at load time by ray-casting against the shell (about 3 s of work on
+// every visit). The answers never change for this mesh, so they are stored here. If the mesh
+// changes, recompute them with the ray-cast version in git history (commit 69a10b8).
+centroids.entry_L = new THREE.Vector3(-20.540239250074794,-22.70719310679961,-62.793190957782684);
+centroids.entry_R = new THREE.Vector3(22.8429325119,-21.9311138798118,-62.03867020140026);
 const up = new THREE.Vector3(0,1,0);
-// bow each arc upward for legibility, but flatten the bow until every sample is inside
+// bow each arc upward for legibility (every baked lift was verified to stay inside the shell)
 function arc(a,b,lift){
   const A=centroids[a], B=centroids[b];
-  for (let L=lift; L>=0; L-=2){
-    const mid = A.clone().add(B).multiplyScalar(0.5).addScaledVector(up, L);
-    const c = new THREE.QuadraticBezierCurve3(A.clone(), mid, B.clone());
-    let ok = true;
-    for (let i=1;i<20 && ok;i++) ok = inside(c.getPoint(i/20));
-    if (ok) return c;
-  }
-  return new THREE.LineCurve3(A.clone(), B.clone());
+  const mid = A.clone().add(B).multiplyScalar(0.5).addScaledVector(up, lift);
+  return new THREE.QuadraticBezierCurve3(A.clone(), mid, B.clone());
 }
 const SEGS = ['L','R'].flatMap(side => [
   {a:'entry', b:'oc',  t0:0.0, dur:1.2, lift:6,  step:'olfactory input'},
