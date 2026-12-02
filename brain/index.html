@@ -566,7 +566,8 @@ function setHover(id){
   if (id) S.lastInput = U.uTime.value;
 }
 
-new IntersectionObserver(e => { S.visible = e[0].isIntersecting; }, {threshold:0.01}).observe(stage);
+// no self-pausing on visibility: inside a cross-origin frame the observer can report 'hidden' during the host's
+// layout and never flip back until someone interacts. Browsers already throttle off-screen cross-origin frames.
 function resize(){ const w=stage.clientWidth, h=stage.clientHeight; if(!w||!h) return;
   renderer.setPixelRatio(U.uPR.value); renderer.setSize(w,h,false);
   camera.aspect=w/h; camera.updateProjectionMatrix(); molCam.aspect=w/h; molCam.updateProjectionMatrix();
@@ -612,7 +613,7 @@ const hudStep = { textContent:'' };   // readout removed from the page
 const clock = new THREE.Clock(); const tmp = new THREE.Vector3(); const wp = new THREE.Vector3();
 function tick(){
   requestAnimationFrame(tick);
-  if (!S.visible || document.hidden) { clock.getDelta(); return; }
+  if (document.hidden) { clock.getDelta(); return; }
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = U.uTime.value += dt;
 
